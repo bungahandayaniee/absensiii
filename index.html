@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset='UTF-8'>
+    <meta name='viewport' content='width=device-width,initial-scale=1'>
+    <title>ABSENSI HIMASI</title>
+    <link href='https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap' rel='stylesheet'>
+    <script src='https://unpkg.com/lucide@latest'></script>
+    <script src='https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js'></script>
+    <script src='https://cdn.jsdelivr.net/npm/sweetalert2@11'></script>
+    
+    <style>
+        /* CSS ASLI DARI q.txt ANDA */
+        :root { --primary: #3b82f6; --success: #22c55e; --warning: #f59e0b; --danger: #ef4444; --info: #06b6d4; --purple: #8b5cf6; --bg: #f8fafc; --white: #fff; --border: #e5e7eb; --text: #1f2937; --gray: #6b7280; }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Poppins', sans-serif; background: var(--bg); color: var(--text); }
+        .student-page { min-height: 100vh; background: linear-gradient(135deg, var(--primary), #1d4ed8); display: flex; align-items: center; justify-content: center; padding: 20px; }
+        .att-box { background: var(--white); border-radius: 20px; width: 100%; max-width: 420px; overflow: hidden; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1); }
+        .att-header { background: linear-gradient(135deg, var(--primary), #1d4ed8); color: #fff; padding: 30px 20px; text-align: center; }
+        .att-header h1 { font-size: 24px; font-weight: 700; }
+        .att-body { padding: 25px; }
+        .opt-btn { display: flex; align-items: center; gap: 15px; padding: 20px; border: 1px solid var(--border); border-radius: 15px; background: var(--white); cursor: pointer; width: 100%; margin-bottom: 12px; transition: all 0.2s; text-align: left; }
+        .opt-btn:hover { border-color: var(--primary); background: #f0f7ff; transform: translateY(-2px); }
+        .opt-icon { width: 45px; height: 45px; border-radius: 12px; display: flex; align-items: center; justify-content: center; }
+        .opt-icon.blue { background: #eff6ff; color: var(--primary); }
+        .opt-icon.purple { background: #f5f3ff; color: var(--purple); }
+        .camera-box { width: 100%; border-radius: 12px; overflow: hidden; background: #000; margin-bottom: 15px; position: relative; }
+        video { width: 100%; height: 300px; object-fit: cover; transform: scaleX(-1); }
+        .btn { padding: 12px; border-radius: 8px; font-weight: 600; cursor: pointer; border: none; width: 100%; font-family: 'Poppins'; }
+        .btn-primary { background: var(--primary); color: #fff; }
+        input { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; margin-bottom: 15px; }
+    </style>
+</head>
+<body>
+
+    <div class='student-page'>
+        <div class='att-box'>
+            <div class='att-header'>
+                <h1>HIMASI Periode 2026</h1>
+                <p>Sistem Absensi Digital</p>
+            </div>
+            <div class='att-body' id='student-content'>
+                </div>
+        </div>
+    </div>
+
+    <script>
+        // 1. GANTI DENGAN URL WEB APP GAS ANDA
+        const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyiPO4_l651YWcGgyjJpYPEDnRG8nYVFXAUQLTpoRiYFSoAjnFzyvLuOw7tPeYnG9c0/exec";
+
+        // 2. FUNGSI AGAR TAMPILAN MUNCUL SAAT DIBUKA
+        window.onload = () => {
+            renderMenu();
+            lucide.createIcons();
+        };
+
+        function renderMenu() {
+            document.getElementById('student-content').innerHTML = `
+                <button class="opt-btn" onclick="showInput()">
+                    <div class="opt-icon blue"><i data-lucide="user-check"></i></div>
+                    <div><strong>Absensi Pengurus</strong><p>Hadir atau Terlambat</p></div>
+                </button>
+                <button class="opt-btn" onclick="Swal.fire('Info','Silahkan hubungi Sekretaris','info')">
+                    <div class="opt-icon purple"><i data-lucide="file-text"></i></div>
+                    <div><strong>Izin / Sakit</strong><p>Kirim Surat Keterangan</p></div>
+                </button>
+            `;
+            lucide.createIcons();
+        }
+
+        function showInput() {
+            document.getElementById('student-content').innerHTML = `
+                <label style="font-size:12px; font-weight:600; margin-bottom:5px; display:block">MASUKKAN NPM</label>
+                <input type="text" id="npm-field" placeholder="C1C0XXXXX">
+                <button class="btn btn-primary" onclick="verifyUser()">VERIFIKASI NPM</button>
+                <button onclick="renderMenu()" style="width:100%; background:none; border:none; margin-top:10px; color:gray; cursor:pointer">Kembali</button>
+            `;
+        }
+
+        // 3. FUNGSI KOMUNIKASI KE GOOGLE SHEETS
+        async function verifyUser() {
+            const npm = document.getElementById('npm-field').value;
+            if(!npm) return Swal.fire('Error', 'Isi NPM!', 'error');
+
+            Swal.showLoading();
+            const resp = await fetch(WEB_APP_URL, {
+                method: 'POST',
+                body: JSON.stringify({ action: 'getStudentByBarcode', data: npm })
+            });
+            const res = await resp.json();
+            Swal.close();
+
+            if(res.success) {
+                showCamera(res.student);
+            } else {
+                Swal.fire('Gagal', 'NPM tidak ditemukan', 'error');
+            }
+        }
+
+        let streamObj = null;
+        function showCamera(user) {
+            document.getElementById('student-content').innerHTML = `
+                <div style="text-align:center; margin-bottom:15px">
+                    <h3>${user.nama}</h3>
+                </div>
+                <div class="camera-box">
+                    <video id="v" autoplay playsinline></video>
+                </div>
+                <button class="btn btn-primary" id="btn-foto" onclick="takeAbsen('${user.barcode}')">AMBIL FOTO & ABSEN</button>
+            `;
+            navigator.mediaDevices.getUserMedia({ video: true }).then(s => {
+                streamObj = s;
+                document.getElementById('v').srcObject = s;
+            });
+        }
+
+        async function takeAbsen(barcode) {
+            const btn = document.getElementById('btn-foto');
+            btn.disabled = true; btn.innerText = "Mengirim...";
+
+            const v = document.getElementById('v');
+            const canvas = document.createElement('canvas');
+            canvas.width = v.videoWidth; canvas.height = v.videoHeight;
+            canvas.getContext('2d').drawImage(v, 0, 0);
+            const img = canvas.toDataURL('image/jpeg', 0.5);
+
+            await fetch(WEB_APP_URL, {
+                method: 'POST',
+                body: JSON.stringify({ 
+                    action: 'processAbsensi', 
+                    data: { barcode: barcode, photo: img, status: 'Hadir' } 
+                })
+            });
+
+            if(streamObj) streamObj.getTracks().forEach(t => t.stop());
+            Swal.fire('Berhasil', 'Absensi tersimpan!', 'success').then(renderMenu);
+        }
+    </script>
+</body>
+</html>
